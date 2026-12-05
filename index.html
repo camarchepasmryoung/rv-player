@@ -248,7 +248,7 @@
     const seek = f => { if (video.fastSeek) video.fastSeek(f * video.duration); else video.currentTime = f * video.duration }
     bar.addEventListener('pointerdown', e => {
       if (!video.duration) return
-      bar.setPointerCapture(e.pointerId)
+      try { bar.setPointerCapture(e.pointerId) } catch { /* 이미 뗀 손가락 */ }
       u.dragging = true; wasPlaying = !video.paused
       if (wasPlaying) video.pause()
       if (document.activeElement === input) input.blur()
