@@ -30,7 +30,14 @@
   const go = document.getElementById('go')
   if (!s) { go.remove(); document.getElementById('msg').textContent = '주소가 맞지 않아요' }
   else go.href = 'itms-services://?action=download-manifest&url=' + encodeURIComponent(m)
-  go.addEventListener('click', () => setTimeout(() => { document.getElementById('msg').textContent = '홈 화면에서 설치가 진행돼요' }, 600))
+  const ua = navigator.userAgent
+  const inApp = !/Safari\//.test(ua) || /CriOS|FxiOS|EdgiOS|Slack|KAKAOTALK|Line\/|Instagram|FBAN|FBAV|NAVER|DaumApps/.test(ua)
+  if (s && inApp) {
+    go.textContent = '주소 복사'
+    go.href = '#'
+    document.getElementById('msg').textContent = '이 화면에선 설치가 안 돼요. 주소를 복사해 사파리에 붙여 넣어 주세요.'
+    go.addEventListener('click', e => { e.preventDefault(); navigator.clipboard?.writeText(location.href).then(() => { go.textContent = '복사됨' }) })
+  } else go.addEventListener('click', () => setTimeout(() => { document.getElementById('msg').textContent = '홈 화면으로 나가면 아이콘이 받아지고 있어요' }, 800))
 </script>
 </body>
 </html>
