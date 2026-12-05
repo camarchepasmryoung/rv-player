@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-visual">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<title>검수</title>
+<style>
+  :root {
+    --label: rgba(255,255,255,0.96);
+    --label2: rgba(235,235,245,0.6);
+    --label3: rgba(235,235,245,0.3);
+    --sep: rgba(84,84,88,0.55);
+    --material: rgba(28,28,30,0.62);
+    --spring: cubic-bezier(0.32, 0.72, 0, 1);
+    --sb: env(safe-area-inset-bottom, 0px);
+    --st: env(safe-area-inset-top, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #000; color: var(--label); overflow: hidden; overscroll-behavior: none; }
+  body { font: 400 17px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; letter-spacing: -0.01em; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+
+  #feed { position: fixed; inset: 0; overflow-y: scroll; overflow-x: hidden; scroll-snap-type: y mandatory; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; touch-action: pan-y; }
+  #feed::-webkit-scrollbar { display: none; }
+  #feed.locked { overflow-y: hidden; }
+  .page { position: relative; height: 100%; width: 100%; scroll-snap-align: start; scroll-snap-stop: always; overflow: hidden; }
+
+  /* 영상 면 */
+  .vpage video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: contain; background: #000; transition: height 0.42s var(--spring); }
+  .touch { position: absolute; inset: 0 0 calc(44px + var(--sb)) 0; touch-action: pan-y; }
+  .play { position: absolute; left: 50%; top: 50%; width: 72px; height: 72px; margin: -36px 0 0 -36px; pointer-events: none; opacity: 0; transform: scale(0.86); transition: opacity 0.22s ease, transform 0.42s var(--spring); }
+  .play svg { width: 100%; height: 100%; filter: drop-shadow(0 2px 12px rgba(0,0,0,0.35)); }
+  .vpage.fresh .play { opacity: 1; transform: none; }
+  .speed { position: absolute; left: 50%; top: calc(var(--st) + 16px); transform: translate(-50%, -8px) scale(0.92); padding: 6px 12px; border-radius: 999px; background: var(--material); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; opacity: 0; pointer-events: none; transition: opacity 0.18s ease, transform 0.42s var(--spring); }
+  .vpage.fast .speed { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  .wait { position: absolute; left: 50%; top: 50%; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.25); border-top-color: rgba(255,255,255,0.9); opacity: 0; pointer-events: none; animation: spin 0.9s linear infinite; transition: opacity 0.2s ease 0.25s; }
+  .vpage.waiting .wait { opacity: 1; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* 진행 막대 */
+  .bar { position: absolute; left: 0; right: 0; bottom: 0; height: calc(44px + var(--sb)); padding: 0 16px var(--sb); display: flex; align-items: center; touch-action: none; }
+  .track { position: relative; width: 100%; height: 2px; border-radius: 2px; background: rgba(255,255,255,0.22); transition: height 0.3s var(--spring); }
+  .bar.drag .track { height: 6px; }
+  .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; border-radius: inherit; background: rgba(255,255,255,0.92); transform-origin: left; transform: scaleX(0); }
+  .mark { position: absolute; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px rgba(0,0,0,0.5); }
+  .bar.drag .mark { width: 6px; height: 6px; margin: -3px 0 0 -3px; }
+  .scrub { position: fixed; bottom: calc(44px + var(--sb) + 10px); left: 0; transform: translateX(-50%); padding: 5px 10px; border-radius: 999px; background: var(--material); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; opacity: 0; pointer-events: none; transition: opacity 0.15s ease; }
+  .bar.drag .scrub { opacity: 1; }
+
+  /* 적는 칸 (하나, 화면 아래에 뜸) */
+  #dock { position: fixed; left: 0; right: 0; bottom: calc(44px + var(--sb)); padding: 0 12px 8px; transform: translateY(calc(100% + 60px)); transition: transform 0.46s var(--spring); z-index: 5; pointer-events: none; }
+  #dock.on { transform: translateY(var(--lift, 0px)); pointer-events: auto; }
+  #dock.typing { bottom: 0; }
+  #dock form { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 6px 0 16px; border-radius: 24px; background: var(--material); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); box-shadow: inset 0 0.5px 0 rgba(255,255,255,0.12), 0 8px 30px rgba(0,0,0,0.25); }
+  #dock .t { flex: none; font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--label2); min-width: 3.4em; }
+  #dock input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--label); font: 400 17px -apple-system, system-ui, sans-serif; -webkit-user-select: text; user-select: text; }
+  #dock input::placeholder { color: var(--label3); }
+  #dock .send { flex: none; width: 36px; height: 36px; border-radius: 50%; background: #fff; display: grid; place-items: center; transition: transform 0.1s ease-out, opacity 0.2s ease; }
+  #dock .send:active { transform: scale(0.9); }
+  #dock .send[disabled] { opacity: 0.25; }
+  #dock .send svg { width: 18px; height: 18px; }
+
+  /* 피드백 면 */
+  .npage { display: flex; flex-direction: column; padding: calc(var(--st) + 20px) 0 calc(var(--sb) + 16px); background: #000; }
+  .npage header { display: flex; align-items: baseline; gap: 10px; padding: 0 20px 14px; }
+  .npage .num { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .npage .name { flex: 1; min-width: 0; font-size: 15px; color: var(--label2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .npage .copy { flex: none; font-size: 15px; font-weight: 500; color: var(--label); padding: 8px 12px; margin: -8px -8px -8px 0; border-radius: 10px; transition: opacity 0.1s ease-out; }
+  .npage .copy:active { opacity: 0.4; }
+  .notes { flex: 1; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 0 0 0 20px; list-style: none; -webkit-overflow-scrolling: touch; }
+  .notes li { position: relative; display: flex; gap: 14px; padding: 13px 20px 13px 0; border-bottom: 0.5px solid var(--sep); transition: background 0.12s ease-out, opacity 0.25s ease, transform 0.35s var(--spring); }
+  .notes li:active { background: rgba(255,255,255,0.04); }
+  .notes li .t { flex: none; width: 3.6em; color: var(--label2); font-size: 15px; font-variant-numeric: tabular-nums; padding-top: 1px; }
+  .notes li .x { flex: 1; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; transition: opacity 0.2s ease; }
+  .notes li .del { position: absolute; right: 12px; top: 50%; transform: translateY(-50%) scale(0.9); padding: 6px 12px; border-radius: 999px; background: #ff453a; color: #fff; font-size: 15px; font-weight: 500; opacity: 0; pointer-events: none; transition: opacity 0.18s ease, transform 0.35s var(--spring); }
+  .notes li.arm .del { opacity: 1; pointer-events: auto; transform: translateY(-50%) scale(1); }
+  .notes li.arm .x { opacity: 0.35; }
+  .notes li.gone { opacity: 0; transform: scale(0.98); }
+  .empty { padding: 4px 20px; color: var(--label3); font-size: 15px; }
+
+  .msg { position: fixed; inset: 0; display: grid; place-items: center; color: var(--label2); font-size: 15px; text-align: center; padding: 24px; }
+  .msg button { margin-top: 12px; font-weight: 500; color: var(--label); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0.01ms !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<div id="feed"></div>
+<div id="dock"><form autocomplete="off"><span class="t">0:00.0</span><input enterkeyhint="send" placeholder="이 장면 피드백" maxlength="500"><button class="send" type="submit" disabled aria-label="보내기"><svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button></form></div>
+<script>
+(() => {
+  'use strict'
+  const BASE = 'https://vltvhwsxnyamzxrdyxcv.supabase.co/storage/v1/object/public/review/'
+  const KEY = 'rv:notes:v1'
+  const EDGE = 0.2 // 양끝 20% 꾹 = 2배속
+  const HOLD_MS = 280
+  const secret = location.hash.slice(1).split('&')[0]
+  const feed = document.getElementById('feed')
+  const dock = document.getElementById('dock')
+  const form = dock.querySelector('form')
+  const input = dock.querySelector('input')
+  const sendBtn = dock.querySelector('.send')
+  const dockT = dock.querySelector('.t')
+  const $ = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e }
+
+  const fmt = s => { s = Math.max(0, s || 0); const m = Math.floor(s / 60); const r = Math.floor((s - m * 60) * 10) / 10; return `${m}:${r < 10 ? '0' : ''}${r.toFixed(1)}` }
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {} } catch { return {} } }
+  let store = load()
+  const save = () => localStorage.setItem(KEY, JSON.stringify(store))
+
+  let videos = []
+  let cur = null
+  const units = []
+
+  function message(text, retry) {
+    const m = $('div', 'msg'); const d = $('div'); d.textContent = text; m.append(d)
+    if (retry) { const b = $('button'); b.textContent = '다시'; b.onclick = () => location.reload(); d.append($('br'), b) }
+    document.body.append(m)
+  }
+
+  async function start() {
+    if (!secret) return message('주소가 맞지 않아요')
+    let list
+    try {
+      const r = await fetch(`${BASE}${secret}/list.json?t=${Date.now()}`, { cache: 'no-store' })
+      if (!r.ok) throw 0
+      list = await r.json()
+    } catch { return message('불러오지 못했어요', true) }
+    videos = list.videos || []
+    if (!videos.length) return message('볼 영상이 없어요')
+    videos.forEach((v, i) => units.push(makeUnit(v, i)))
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) onPage(e.target) }), { root: feed, threshold: 0.6 })
+    units.forEach(u => { io.observe(u.vpage); io.observe(u.npage) })
+  }
+
+  function makeUnit(v, i) {
+    const u = { v, i }
+    const vp = $('section', 'page vpage fresh')
+    const video = $('video')
+    video.playsInline = true; video.setAttribute('playsinline', ''); video.setAttribute('webkit-playsinline', '')
+    video.preload = i === 0 ? 'auto' : 'metadata'
+    video.disablePictureInPicture = true
+    video.src = BASE + secret + '/' + v.src
+    const touch = $('div', 'touch')
+    const play = $('div', 'play', '<svg viewBox="0 0 72 72"><path d="M27 21.5v29a2 2 0 0 0 3 1.7l23.5-14.5a2 2 0 0 0 0-3.4L30 19.8a2 2 0 0 0-3 1.7z" fill="#fff" fill-opacity=".92"/></svg>')
+    const speed = $('div', 'speed'); speed.textContent = '2×'
+    const wait = $('div', 'wait')
+    const bar = $('div', 'bar'); const track = $('div', 'track'); const fill = $('div', 'fill'); const marks = $('div'); const scrub = $('div', 'scrub')
+    track.append(fill, marks); bar.append(track, scrub)
+    vp.append(video, touch, play, speed, wait, bar)
+
+    const np = $('section', 'page npage')
+    const head = $('header'); const num = $('span', 'num'); num.textContent = v.n
+    const name = $('span', 'name'); name.textContent = v.name || ''
+    const copy = $('button', 'copy'); copy.type = 'button'; copy.textContent = '전체 복사'
+    head.append(num, name, copy)
+    const ol = $('ol', 'notes'); const empty = $('div', 'empty'); empty.textContent = '피드백 없음'
+    np.append(head, ol, empty)
+    feed.append(vp, np)
+    Object.assign(u, { vpage: vp, npage: np, video, fill, marks, bar, track, scrub, ol, empty })
+
+    const tick = () => { if (!u.dragging && video.duration) fill.style.transform = `scaleX(${video.currentTime / video.duration})`; if (cur === u && !video.paused) requestAnimationFrame(tick) }
+    u.tick = tick
+    video.addEventListener('play', () => { vp.classList.remove('fresh'); requestAnimationFrame(tick) })
+    video.addEventListener('pause', tick)
+    video.addEventListener('seeked', () => { tick(); if (cur === u && !u.dragging) dockT.textContent = fmt(video.currentTime) })
+    video.addEventListener('loadedmetadata', () => { tick(); drawMarks(u) })
+    video.addEventListener('waiting', () => vp.classList.add('waiting'))
+    for (const ev of ['playing', 'canplay', 'pause', 'seeked']) video.addEventListener(ev, () => vp.classList.remove('waiting'))
+    video.addEventListener('ended', () => setDock(u))
+
+    gestures(u, touch)
+    scrubber(u)
+    copy.addEventListener('click', () => copyAll(copy))
+    drawNotes(u)
+    return u
+  }
+
+  // 탭 = 정지/재생 · 양끝 꾹 = 2배속(떼면 원래대로)
+  function gestures(u, el) {
+    const video = u.video
+    let p = null
+    el.addEventListener('pointerdown', e => {
+      if (p) return
+      const r = el.getBoundingClientRect()
+      const fx = (e.clientX - r.left) / r.width
+      p = { id: e.pointerId, x: e.clientX, y: e.clientY, edge: fx < EDGE || fx > 1 - EDGE, fast: false, wasPaused: video.paused }
+      if (p.edge) p.timer = setTimeout(() => {
+        if (!p) return
+        p.fast = true
+        video.playbackRate = 2
+        u.vpage.classList.add('fast')
+        if (video.paused) { hideDock(); video.play().catch(() => {}) }
+      }, HOLD_MS)
+    })
+    el.addEventListener('pointermove', e => {
+      if (!p || e.pointerId !== p.id || p.fast) return
+      if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) end(false)
+    })
+    const end = tap => {
+      if (!p) return
+      clearTimeout(p.timer)
+      if (p.fast) {
+        video.playbackRate = 1
+        u.vpage.classList.remove('fast')
+        if (p.wasPaused) { video.pause(); setDock(u) }
+      } else if (tap) toggle(u)
+      p = null
+    }
+    el.addEventListener('pointerup', e => { if (p && e.pointerId === p.id) end(true) })
+    el.addEventListener('pointercancel', () => end(false))
+    el.addEventListener('contextmenu', e => e.preventDefault())
+  }
+
+  function toggle(u) {
+    const video = u.video
+    if (document.activeElement === input) { input.blur(); return }
+    if (video.paused) {
+      hideDock()
+      if (video.ended) video.currentTime = 0
+      video.play().catch(() => {})
+    } else {
+      video.pause()
+      setDock(u)
+    }
+  }
+
+  // 진행 막대 끌기 — 손가락 1:1
+  function scrubber(u) {
+    const { bar, track, video, fill, scrub } = u
+    let wasPlaying = false
+    const at = e => { const r = track.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) }
+    const show = f => {
+      fill.style.transform = `scaleX(${f})`
+      const r = track.getBoundingClientRect()
+      scrub.style.left = `${Math.min(r.right - 32, Math.max(r.left + 32, r.left + f * r.width))}px`
+      scrub.textContent = fmt(f * (video.duration || 0))
+      dockT.textContent = scrub.textContent
+    }
+    const seek = f => { if (video.fastSeek) video.fastSeek(f * video.duration); else video.currentTime = f * video.duration }
+    bar.addEventListener('pointerdown', e => {
+      if (!video.duration) return
+      bar.setPointerCapture(e.pointerId)
+      u.dragging = true; wasPlaying = !video.paused
+      if (wasPlaying) video.pause()
+      if (document.activeElement === input) input.blur()
+      bar.classList.add('drag')
+      const f = at(e); show(f); seek(f)
+    })
+    bar.addEventListener('pointermove', e => { if (!u.dragging) return; const f = at(e); show(f); seek(f) })
+    const up = e => {
+      if (!u.dragging) return
+      u.dragging = false
+      bar.classList.remove('drag')
+      video.currentTime = at(e) * video.duration
+      vp(u).classList.remove('fresh')
+      if (wasPlaying) video.play().catch(() => {}); else setDock(u)
+    }
+    bar.addEventListener('pointerup', up)
+    bar.addEventListener('pointercancel', up)
+  }
+  const vp = u => u.vpage
+
+  // 적는 칸
+  function setDock(u) {
+    if (cur !== u) return
+    dockT.textContent = fmt(u.video.currentTime)
+    dock.classList.add('on')
+  }
+  function hideDock() { if (document.activeElement === input) input.blur(); dock.classList.remove('on') }
+  input.addEventListener('input', () => { sendBtn.disabled = !input.value.trim() })
+  form.addEventListener('submit', e => {
+    e.preventDefault()
+    const text = input.value.trim()
+    if (!text || !cur) return
+    addNote(cur, cur.video.currentTime, text)
+    input.value = ''; sendBtn.disabled = true
+  })
+  // 키보드가 올라오면: 적는 칸 = 키보드 바로 위 · 영상 = 그 위 남은 자리에 통째로(줄여서) 보이게
+  const vv = window.visualViewport
+  function fitKeyboard() {
+    const typing = document.activeElement === input
+    const kb = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0
+    dock.classList.toggle('typing', typing)
+    dock.style.setProperty('--lift', typing ? `${-kb}px` : '0px')
+    feed.classList.toggle('locked', typing)
+    if (cur) cur.video.style.height = typing && kb > 0 ? `${Math.max(120, window.innerHeight - kb - dock.offsetHeight - 4)}px` : ''
+    if (typing && vv && vv.offsetTop) window.scrollTo(0, 0)
+  }
+  input.addEventListener('focus', () => { fitKeyboard(); setTimeout(fitKeyboard, 60); setTimeout(fitKeyboard, 350) })
+  input.addEventListener('blur', () => setTimeout(fitKeyboard, 0))
+  if (vv) { vv.addEventListener('resize', fitKeyboard); vv.addEventListener('scroll', fitKeyboard) }
+
+  // 피드백 저장·그리기(이 폰 브라우저에 — 새로고침해도 남음)
+  const rec = u => (store[u.v.id] ||= { n: u.v.n, name: u.v.name || '', notes: [] })
+  function addNote(u, t, text) {
+    store = load()
+    const r = rec(u)
+    r.notes.push({ t: Math.floor(t * 10) / 10, text, at: Date.now() })
+    r.notes.sort((a, b) => a.t - b.t || a.at - b.at)
+    save(); drawNotes(u); drawMarks(u)
+  }
+  function delNote(u, at) {
+    store = load()
+    const r = rec(u); r.notes = r.notes.filter(x => x.at !== at)
+    save(); drawNotes(u); drawMarks(u)
+  }
+  function drawMarks(u) {
+    const d = u.video.duration
+    u.marks.replaceChildren()
+    if (!d) return
+    for (const x of (store[u.v.id]?.notes || [])) { const m = $('span', 'mark'); m.style.left = `${(x.t / d) * 100}%`; u.marks.append(m) }
+  }
+  function drawNotes(u) {
+    const list = store[u.v.id]?.notes || []
+    u.ol.replaceChildren()
+    u.empty.style.display = list.length ? 'none' : ''
+    for (const x of list) {
+      const li = $('li'); const t = $('span', 't'); t.textContent = fmt(x.t)
+      const tx = $('span', 'x'); tx.textContent = x.text
+      const del = $('button', 'del'); del.type = 'button'; del.textContent = '삭제'
+      li.append(t, tx, del)
+      let timer = null, moved = false, sx = 0, sy = 0
+      li.addEventListener('pointerdown', e => {
+        moved = false; sx = e.clientX; sy = e.clientY
+        if (e.target === del) return
+        timer = setTimeout(() => { timer = null; disarmAll(); li.classList.add('arm') }, 480)
+      })
+      li.addEventListener('pointermove', e => { if (Math.hypot(e.clientX - sx, e.clientY - sy) > 10) { moved = true; clearTimeout(timer); timer = null } })
+      li.addEventListener('pointercancel', () => { clearTimeout(timer); timer = null })
+      li.addEventListener('pointerup', e => {
+        if (e.target === del || !timer) return
+        clearTimeout(timer); timer = null
+        if (moved) return
+        if (document.querySelector('.notes li.arm')) { disarmAll(); return }
+        jump(u, x.t)
+      })
+      li.addEventListener('contextmenu', e => e.preventDefault())
+      del.addEventListener('click', () => { li.classList.add('gone'); setTimeout(() => delNote(u, x.at), 220) })
+      u.ol.append(li)
+    }
+  }
+  const disarmAll = () => document.querySelectorAll('.notes li.arm').forEach(l => l.classList.remove('arm'))
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('.notes li')) disarmAll() }, true)
+
+  function jump(u, t) {
+    u.video.pause()
+    u.video.currentTime = t + 0.05
+    u.vpage.classList.remove('fresh')
+    feed.scrollTo({ top: u.vpage.offsetTop, behavior: 'smooth' })
+  }
+
+  function onPage(el) {
+    const u = units.find(x => x.vpage === el || x.npage === el)
+    if (!u) return
+    if (cur && cur !== u) { cur.video.pause(); cur.video.playbackRate = 1; cur.vpage.classList.remove('fast') }
+    cur = u
+    if (el === u.vpage) {
+      const nx = units[u.i + 1]; if (nx && nx.video.preload !== 'auto') nx.video.preload = 'auto'
+      if (u.video.paused && !u.vpage.classList.contains('fresh')) setDock(u); else hideDock()
+    } else {
+      u.video.pause()
+      hideDock()
+    }
+  }
+
+  // 전체 복사: '1 (영상 이름) / 0:12.4 자막 늦음' 한 줄씩
+  function allText() {
+    store = load()
+    const lines = []
+    const seen = new Set()
+    const put = (r, old) => {
+      const label = r.name ? ` (${r.name}${old ? ' · 옛 판' : ''})` : old ? ' (옛 판)' : ''
+      for (const x of r.notes) lines.push(`${r.n}${label} / ${fmt(x.t)} ${x.text}`)
+    }
+    for (const v of videos) { seen.add(v.id); if (store[v.id]?.notes?.length) put(store[v.id], false) }
+    for (const [id, r] of Object.entries(store)) if (!seen.has(id) && r.notes?.length) put(r, true)
+    return lines.join('\n')
+  }
+  async function copyAll(btn) {
+    const text = allText()
+    if (!text) { flash(btn, '피드백 없음'); return }
+    let ok = false
+    try { await navigator.clipboard.writeText(text); ok = true } catch {
+      const ta = $('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;opacity:0;top:0'
+      document.body.append(ta); ta.select(); ta.setSelectionRange(0, text.length)
+      try { ok = document.execCommand('copy') } catch { ok = false }
+      ta.remove()
+    }
+    flash(btn, ok ? '복사됨' : '복사 안 됨')
+  }
+  function flash(btn, t) { clearTimeout(btn._t); btn.textContent = t; btn._t = setTimeout(() => { btn.textContent = '전체 복사' }, 1600) }
+
+  window.__rv = { allText, units: () => units }
+  start()
+})()
+</script>
+</body>
+</html>
