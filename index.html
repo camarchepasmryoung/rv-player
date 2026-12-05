@@ -138,6 +138,11 @@
       list = await r.json()
     } catch { return message('불러오지 못했어요', true) }
     videos = list.videos || []
+    // 앱으로 돌아올 때 목록이 바뀌었으면(새 영상) 다시 불러옴 — 적던 중이면 그대로
+    document.addEventListener('visibilitychange', async () => {
+      if (document.hidden || document.activeElement === input) return
+      try { const n = await (await fetch(`${BASE}${secret}/list.json?t=${Date.now()}`, { cache: 'no-store' })).json(); if (n.at !== list.at) location.reload() } catch { /* 그대로 */ }
+    })
     if (!videos.length) return message('볼 영상이 없어요')
     videos.forEach((v, i) => units.push(makeUnit(v, i)))
     const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) onPage(e.target) }), { root: feed, threshold: 0.6 })
