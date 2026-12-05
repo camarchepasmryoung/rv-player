@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>블루 폴더</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: rgba(255,255,255,0.96); }
+  body { font: 400 17px/1.4 -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; display: grid; place-items: center; text-align: center; }
+  img { width: 96px; height: 96px; border-radius: 22px; }
+  h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; margin: 16px 0 28px; }
+  a { display: inline-block; padding: 14px 36px; border-radius: 999px; background: #fff; color: #000; font-weight: 600; text-decoration: none; transition: transform 0.1s ease-out; }
+  a:active { transform: scale(0.96); }
+  p { margin: 18px 24px 0; color: rgba(235,235,245,0.6); font-size: 15px; }
+</style>
+</head>
+<body>
+<div>
+  <img src="apple-touch-icon.png" alt="">
+  <h1>블루 폴더</h1>
+  <a id="go" href="#">설치</a>
+  <p id="msg"></p>
+</div>
+<script>
+  const s = location.hash.slice(1)
+  const m = `https://vltvhwsxnyamzxrdyxcv.supabase.co/storage/v1/object/public/review/${s}/app/manifest.plist`
+  const go = document.getElementById('go')
+  if (!s) { go.remove(); document.getElementById('msg').textContent = '주소가 맞지 않아요' }
+  else go.href = 'itms-services://?action=download-manifest&url=' + encodeURIComponent(m)
+  go.addEventListener('click', () => setTimeout(() => { document.getElementById('msg').textContent = '홈 화면에서 설치가 진행돼요' }, 600))
+</script>
+</body>
+</html>
